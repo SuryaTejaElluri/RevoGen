@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { api, errorMessages, SECURITY_META } from '@/components/recruiter/lib';
-import { ErrorList, SaIcon, useToast } from '@/components/super-admin/ui';
+import { ErrorList, Loading, SaIcon, useToast } from '@/components/super-admin/ui';
 
 const TEMPLATES: Record<string, Record<string, number>> = {
   'Frontend developer': { React: 10, JavaScript: 10, DBMS: 5, Aptitude: 5 },
@@ -17,15 +17,22 @@ const TEMPLATES: Record<string, Record<string, number>> = {
 const DEFAULT_SUBJECTS = ['Java', 'Python', 'JavaScript', 'React', 'DBMS', 'SQL', 'DSA', 'Operating Systems', 'Computer Networks', 'Aptitude'];
 const DURATIONS = [15, 30, 45, 60, 90];
 
-export default function NewMcqTest() {
+export default function NewMcqTestPage() {
+  return <Suspense fallback={<Loading />}><NewMcqTest /></Suspense>;
+}
+
+function NewMcqTest() {
+  // ?template=Java developer (from the Create test page) opens with that role filled in.
+  const params = useSearchParams();
+  const startTemplate = Object.keys(TEMPLATES).find((t) => t.toLowerCase() === (params.get('template') ?? '').toLowerCase()) ?? '';
   const router = useRouter();
   const toast = useToast();
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(startTemplate);
   const [duration, setDuration] = useState(30);
   const [security, setSecurity] = useState<'BASIC' | 'PRO'>('BASIC');
   const [autoGenerate, setAutoGenerate] = useState(true);
-  const [template, setTemplate] = useState('');
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [template, setTemplate] = useState(startTemplate);
+  const [counts, setCounts] = useState<Record<string, number>>(startTemplate ? { ...TEMPLATES[startTemplate] } : {});
   const [bank, setBank] = useState<Record<string, number> | null>(null);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);

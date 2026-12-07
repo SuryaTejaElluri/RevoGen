@@ -37,6 +37,9 @@ const PATHS: Record<string, ReactNode> = {
   chart: <path d="M4 16V9M10 16V4M16 16v-6" />,
   refresh: <><path d="M16 10a6 6 0 11-1.8-4.3" /><path d="M16 3v4h-4" /></>,
   down: <path d="M5 8l5 5 5-5" />,
+  clock: <><circle cx="10" cy="10" r="6.5" /><path d="M10 6.5V10l2.5 1.5" /></>,
+  calendar: <><rect x="3.5" y="4.5" width="13" height="12" rx="2" /><path d="M3.5 8.5h13M7 3v3M13 3v3" /></>,
+  file: <><path d="M5 3h6l4 4v10H5z" /><path d="M11 3v4h4M8 11h4M8 14h4" /></>,
   up: <path d="M5 12l5-5 5 5" />,
 };
 

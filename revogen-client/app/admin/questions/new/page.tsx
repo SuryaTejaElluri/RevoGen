@@ -1,7 +1,6 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import McqEditPage from '@/components/recruiter/McqEditPage';
-
-export default function NewBankQuestion() {
-  return <McqEditPage />;
+// Only super admins can change the shared MCQ bank (in the super admin console).
+export default function NewBankQuestionRedirect() {
+  redirect('/admin/mcq-question-bank');
 }

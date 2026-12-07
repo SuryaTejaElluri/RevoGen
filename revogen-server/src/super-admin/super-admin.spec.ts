@@ -10,6 +10,7 @@ import { SuperAdminGuard } from '../auth/super-admin.guard';
 import { AdminGuard } from '../auth/admin.guard';
 import { CreditsController } from '../credits/credits.controller';
 import { CodingQuestionBankController } from '../coding-question-bank/coding-question-bank.controller';
+import { QuestionBankController } from '../question-bank/question-bank.controller';
 import { strictBody } from '../common/roles';
 import { parseMcq } from '../question-bank/mcq-input';
 import { CodingQuestionDto } from './dto';
@@ -158,6 +159,18 @@ describe('security fixes', () => {
     expect(guards(proto.adminDeductCredits)).toContain(SuperAdminGuard);
     expect(guards(CodingQuestionBankController)).toContain(AdminGuard);
     expect(guards(CodingQuestionBankController.prototype.create)).toContain(SuperAdminGuard);
+  });
+
+  it('recruiters can read the MCQ bank but only super admins can change it', () => {
+    const guards = (fn: unknown) => (Reflect.getMetadata(GUARDS_METADATA, fn as object) ?? []) as unknown[];
+    const qb = QuestionBankController.prototype;
+    for (const write of [qb.create, qb.update, qb.remove]) {
+      expect(guards(write)).toContain(SuperAdminGuard);
+      expect(guards(write)).not.toContain(AdminGuard);
+    }
+    for (const read of [qb.findAll, qb.findOne, qb.getCategories, qb.getStats]) {
+      expect(guards(read)).toContain(AdminGuard);
+    }
   });
 });
 

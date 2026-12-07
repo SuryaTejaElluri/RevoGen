@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useReducedMotion } from "framer-motion";
 import SiteShell from "@/components/site/SiteShell";
 import Reveal from "@/components/site/Reveal";
+import CodeArena from "@/components/site/CodeArena";
 
 // ─── Data ────────────────────────────────────────────────────────────────────
 const LOOP = [
@@ -60,109 +59,6 @@ const FAQS = [
 ];
 
 // ─── Small pieces ────────────────────────────────────────────────────────────
-function CodeLine({ n, children }: { n: number; children?: React.ReactNode }) {
-  return <div className="ln"><i>{n}</i><span>{children}</span></div>;
-}
-
-const CASES = [
-  { name: "Example 1", result: "Passed" },
-  { name: "Example 2", result: "Passed" },
-  { name: "Hidden · 12 cases", result: "12 / 12" },
-  { name: "Hidden · large input", result: "0.04s" },
-];
-
-// Cycles test cases: pending → running → passed, then restarts.
-function useTestRun() {
-  const reduce = useReducedMotion();
-  const [step, setStep] = useState(reduce ? CASES.length * 2 : 0);
-  useEffect(() => {
-    if (reduce) return;
-    const done = step >= CASES.length * 2;
-    const t = setTimeout(() => setStep(s => (s >= CASES.length * 2 ? 0 : s + 1)), done ? 4200 : step === 0 ? 1200 : 550);
-    return () => clearTimeout(t);
-  }, [step, reduce]);
-  return step;
-}
-
-function useCountdown(start: number) {
-  const [left, setLeft] = useState(start);
-  useEffect(() => {
-    const t = setInterval(() => setLeft(s => (s <= 0 ? start : s - 1)), 1000);
-    return () => clearInterval(t);
-  }, [start]);
-  const m = Math.floor(left / 60), s = left % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
-
-function ProductFrame() {
-  const step = useTestRun();
-  const timer = useCountdown(32 * 60 + 14);
-  const allDone = step >= CASES.length * 2;
-  return (
-    <div className="frame">
-      <div className="frame-bar">
-        <div className="l">
-          <span className="win" aria-hidden><i /><i /><i /></span>
-          <span className="crumb">Backend round · <b>Question 2 of 3</b></span>
-          <span className="pill">Medium</span>
-        </div>
-        <div className="l">
-          <span className="pill keep"><span className="dot" /> Camera on</span>
-          <span className="pill" style={{ fontVariantNumeric: "tabular-nums" }}>{timer} left</span>
-        </div>
-      </div>
-      <div className="ide">
-        <div className="prob">
-          <div className="lbl">Problem</div>
-          <h4>Merge meeting slots</h4>
-          <div className="tags"><span>Arrays</span><span>Sorting</span></div>
-          <p>You&apos;re given a list of booked time slots as [start, end] pairs. Merge any that overlap and return the slots in order.</p>
-          <pre>{"Input:  [[1,3],[2,6],[8,10]]\nOutput: [[1,6],[8,10]]"}</pre>
-        </div>
-        <div className="code">
-          <div className="code-tabs"><span className="sel">solution.py</span><span>Python 3</span></div>
-          <div className="code-body">
-            <CodeLine n={1}><span className="k">def</span> <span className="f">merge</span>(slots):</CodeLine>
-            <CodeLine n={2}>    <span className="k">if not</span> slots:</CodeLine>
-            <CodeLine n={3}>        <span className="k">return</span> []</CodeLine>
-            <CodeLine n={4}>    slots.<span className="f">sort</span>(key=<span className="k">lambda</span> s: s[<span className="n">0</span>])</CodeLine>
-            <CodeLine n={5}>    merged = [slots[<span className="n">0</span>]]</CodeLine>
-            <CodeLine n={6} />
-            <CodeLine n={7}>    <span className="k">for</span> start, end <span className="k">in</span> slots[<span className="n">1</span>:]:</CodeLine>
-            <CodeLine n={8}>        <span className="c"># overlaps with the last one we kept</span></CodeLine>
-            <CodeLine n={9}>        <span className="k">if</span> start &lt;= merged[-<span className="n">1</span>][<span className="n">1</span>]:</CodeLine>
-            <CodeLine n={10}>            merged[-<span className="n">1</span>][<span className="n">1</span>] = <span className="f">max</span>(merged[-<span className="n">1</span>][<span className="n">1</span>], end)</CodeLine>
-            <CodeLine n={11}>        <span className="k">else</span>:</CodeLine>
-            <CodeLine n={12}>            merged.<span className="f">append</span>([start, end])</CodeLine>
-            <CodeLine n={13} />
-            <CodeLine n={14}>    <span className="k">return</span> merged<span className="caret" aria-hidden /></CodeLine>
-          </div>
-        </div>
-        <div>
-          <div className="lbl">Test cases</div>
-          <div className="cases">
-            {CASES.map((c, i) => {
-              const state = step > i * 2 + 1 ? "done" : step === i * 2 + 1 ? "run" : "pend";
-              return (
-                <div className="case" key={c.name}>
-                  <span className="t">{c.name}</span>
-                  {state === "done" ? <span className="ok">{c.result}</span>
-                    : state === "run" ? <span className="run">Running</span>
-                    : <span className="pend">Queued</span>}
-                </div>
-              );
-            })}
-          </div>
-          <div className="submit">
-            <span>{allDone ? "All tests passed" : "Running tests…"}</span>
-            <span className="btn btn-solid">Submit</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function ResumeCard() {
   return (
     <div className="card">
@@ -240,67 +136,54 @@ function ProctorCard() {
 export default function LandingPage() {
   return (
     <SiteShell>
-      {/* Hero */}
-      <section className="hero">
+      {/* Hero: live code arena */}
+      <section className="hero ah">
         <div className="hero-grid" aria-hidden />
         <div className="hero-glow" aria-hidden />
-        <div className="wrap">
-          <Reveal>
-            <Link href="/assessments" className="eyebrow">
-              <b>New</b> Proctored coding tests in 5 languages
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden><path d="M4.5 3l3 3-3 3" /></svg>
-            </Link>
-          </Reveal>
-          <Reveal delay={1}>
-            <h1>
-              Hire engineers on what they{" "}
-              <span className="u">
-                can do
-                <svg viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden>
-                  <path d="M2 9 C 50 2, 120 2, 198 7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                </svg>
-              </span>
-              , not what their resume says.
-            </h1>
-          </Reveal>
-          <Reveal delay={2}>
-            <p className="hero-sub">Resume screening, MCQ rounds and live coding tests in one place, with proctoring built in. You shortlist on real work, and candidates get a fair shot.</p>
-          </Reveal>
-          <Reveal delay={3}>
-            <div className="hero-cta">
-              <Link href="/register/recruiter" className="btn btn-solid btn-lg">
-                Start hiring
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 7h8M7.5 3.5L11 7l-3.5 3.5" /></svg>
+        <div className="wrap ah-grid">
+          <div className="ah-copy">
+            <Reveal>
+              <Link href="/assessments" className="eyebrow">
+                <b>Live</b> Proctored coding tests in 5 languages
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden><path d="M4.5 3l3 3-3 3" /></svg>
               </Link>
-              <Link href="/register/candidate" className="btn btn-lg">I&apos;m a candidate</Link>
-            </div>
-          </Reveal>
-          <Reveal delay={4}>
-            <div className="hero-facts">
-              {["C, C++, Java, Python, JavaScript", "Hidden test cases", "Camera and tab proctoring"].map(f => (
-                <span key={f}>
-                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 7.5l2.5 2.5L11 4.5" /></svg>
-                  {f}
+            </Reveal>
+            <Reveal delay={1}>
+              <h1>
+                Don&apos;t read the resume.{" "}
+                Watch them{" "}
+                <span className="u">
+                  solve it.
+                  <svg viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden>
+                    <path d="M2 9 C 50 2, 120 2, 198 7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                  </svg>
                 </span>
-              ))}
-            </div>
-          </Reveal>
-          <Reveal delay={6}>
-            <div className="stage">
-              <div className="float float-l" aria-hidden>
-                <div className="ft">Resume match</div>
-                <div className="big"><b>74</b><span style={{ color: "var(--dim)" }}>/ 100</span></div>
-                <div className="bar"><i style={{ width: "74%" }} /></div>
-                <div className="mini"><span>Node.js</span><span>PostgreSQL</span><span>REST API</span></div>
+              </h1>
+            </Reveal>
+            <Reveal delay={2}>
+              <p className="hero-sub">Candidates write real code against hidden tests while the camera, screen and tabs are monitored. You get the score, the code and the integrity report the moment they submit.</p>
+            </Reveal>
+            <Reveal delay={3}>
+              <div className="hero-cta">
+                <Link href="/register/recruiter" className="btn btn-solid btn-lg">
+                  Start hiring
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 7h8M7.5 3.5L11 7l-3.5 3.5" /></svg>
+                </Link>
+                <Link href="/register/candidate" className="btn btn-lg">I&apos;m a candidate</Link>
               </div>
-              <ProductFrame />
-              <div className="float float-r" aria-hidden>
-                <div className="ft">Integrity</div>
-                <div className="row2"><span>Tab switches</span><span>0</span></div>
-                <div className="row2"><span>Fullscreen exits</span><span>0</span></div>
-                <div className="row2"><span>Risk score</span><span className="ok">Low</span></div>
+            </Reveal>
+            <Reveal delay={4}>
+              <div className="ah-stats">
+                <div><b>5</b><span>languages</span></div>
+                <div><b>Hidden</b><span>test cases</span></div>
+                <div><b>Live</b><span>proctoring</span></div>
+                <div><b>20</b><span>roles for resume ATS</span></div>
               </div>
-              <div className="fade-bottom" aria-hidden />
+            </Reveal>
+          </div>
+          <Reveal delay={3}>
+            <div className="ah-arena">
+              <CodeArena />
             </div>
           </Reveal>
         </div>

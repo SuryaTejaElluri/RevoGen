@@ -14,6 +14,13 @@ import { AuthGuard } from '@nestjs/passport';
 
 import { QuestionBankService } from './question-bank.service';
 import { AdminGuard } from '../auth/admin.guard';
+import { SuperAdminGuard } from '../auth/super-admin.guard';
+
+/*
+ * The shared MCQ bank. Recruiters can read it to build tests; only super admins
+ * can add, edit or delete questions, because every recruiter's tests and the
+ * practice tests draw from it.
+ */
 
 @Controller('question-bank')
 export class QuestionBankController {
@@ -25,7 +32,7 @@ export class QuestionBankController {
   @Post()
   @UseGuards(
     AuthGuard('jwt'),
-    AdminGuard,
+    SuperAdminGuard,
   )
   create(
     @Body() body: any,
@@ -85,7 +92,7 @@ getStats() {
   @Patch(':id')
   @UseGuards(
     AuthGuard('jwt'),
-    AdminGuard,
+    SuperAdminGuard,
   )
   update(
     @Param('id') id: string,
@@ -101,7 +108,7 @@ getStats() {
   @Delete(':id')
   @UseGuards(
     AuthGuard('jwt'),
-    AdminGuard,
+    SuperAdminGuard,
   )
   remove(
     @Param('id') id: string,

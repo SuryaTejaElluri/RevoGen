@@ -4,13 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { api, errorMessages, fmtDate, qs } from '@/components/recruiter/lib';
 import { LETTERS, letterOf } from '@/components/recruiter/McqForm';
-import { Confirm, Empty, ErrorList, Loading, SaIcon, SearchBox, useDebounced, useToast } from '@/components/super-admin/ui';
+import { Empty, ErrorList, Loading, SaIcon, SearchBox, useDebounced } from '@/components/super-admin/ui';
 
 interface Q { id: string; category: string; question: string; optionA: string; optionB: string; optionC: string; optionD: string; correctAnswer: string; createdAt: string }
 const PAGE = 25;
 
 export default function McqBankPage() {
-  const toast = useToast();
   const [cats, setCats] = useState<{ category: string; count: number }[]>([]);
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
@@ -19,8 +18,6 @@ export default function McqBankPage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [limit, setLimit] = useState(PAGE);
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<Q | null>(null);
-  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -46,21 +43,6 @@ export default function McqBankPage() {
     return (items ?? []).filter((x) => !q || [x.question, x.optionA, x.optionB, x.optionC, x.optionD].some((t) => t.toLowerCase().includes(q)));
   }, [items, debounced]);
 
-  const remove = async () => {
-    if (!deleting) return;
-    setBusy(true);
-    try {
-      await api(`/question-bank/${deleting.id}`, { method: 'DELETE' });
-      toast('Question deleted from the bank.');
-      setDeleting(null);
-      load();
-    } catch (e) {
-      toast(errorMessages(e).join(' '), 'bad');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const total = cats.reduce((n, c) => n + c.count, 0);
 
   return (
@@ -69,9 +51,9 @@ export default function McqBankPage() {
       <div className="sa-head">
         <div>
           <h1>MCQ bank</h1>
-          <p>{total} questions across {cats.length} subjects. Shared with every recruiter, so edit with care.</p>
+          <p>{total} questions across {cats.length} subjects. Browse what your MCQ tests can draw from. The bank is managed by the Revogen team.</p>
         </div>
-        <div className="act"><Link href="/admin/questions/new" className="btn dark"><SaIcon name="plus" size={16} />Add question</Link></div>
+        <div className="act"><Link href="/admin/tests/new" className="btn dark"><SaIcon name="plus" size={16} />New MCQ test</Link></div>
       </div>
 
       <div className="tile line">
@@ -84,8 +66,8 @@ export default function McqBankPage() {
         </div>
         <ErrorList errors={errors} />
         {!items ? <Loading /> : shown.length === 0 ? (
-          <Empty title={items.length ? 'No questions match' : 'No questions here yet'} action={<Link href="/admin/questions/new" className="btn dark"><SaIcon name="plus" size={16} />Add question</Link>}>
-            {items.length ? 'Try another search or subject.' : 'Add the first question for this subject.'}
+          <Empty title={items.length ? 'No questions match' : 'No questions here yet'}>
+            {items.length ? 'Try another search or subject.' : 'This subject has no questions yet.'}
           </Empty>
         ) : (
           <>
@@ -99,8 +81,6 @@ export default function McqBankPage() {
                       <span className="chip">{q.category}</span>
                       <p style={{ cursor: 'pointer' }} onClick={() => setExpanded(isOpen ? null : q.id)}>{q.question}</p>
                       <button className="sa-icon-btn" aria-label={isOpen ? 'Hide options' : 'Show options'} aria-expanded={isOpen} onClick={() => setExpanded(isOpen ? null : q.id)}><SaIcon name={isOpen ? 'up' : 'down'} size={16} /></button>
-                      <Link href={`/admin/questions/${q.id}/edit`} className="sa-icon-btn" aria-label="Edit question" title="Edit"><SaIcon name="edit" size={16} /></Link>
-                      <button className="sa-icon-btn danger" aria-label="Delete question" title="Delete" onClick={() => setDeleting(q)}><SaIcon name="trash" size={16} /></button>
                     </div>
                     {isOpen && (
                       <>
@@ -125,10 +105,6 @@ export default function McqBankPage() {
         )}
       </div>
 
-      {deleting && (
-        <Confirm title="Delete from the bank?" tone="danger" action="Delete" busy={busy} onConfirm={remove} onClose={() => setDeleting(null)}
-          body={<><p>“{deleting.question.slice(0, 160)}{deleting.question.length > 160 ? '…' : ''}”</p><p className="t2">Tests that already include it keep their copy, but it won&apos;t be drawn for new tests or practice.</p></>} />
-      )}
     </div>
   );
 }
