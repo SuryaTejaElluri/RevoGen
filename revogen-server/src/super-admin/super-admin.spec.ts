@@ -38,7 +38,7 @@ function fakeDb() {
   let seq = 0;
   const id = () => `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`;
   const db: Record<string, Row[]> = {
-    users: [], wallets: [], transactions: [], tests: [], codingTests: [], bank: [], coding: [], cases: [], codingTestQuestions: [], submissions: [],
+    users: [], reports: [], wallets: [], transactions: [], tests: [], codingTests: [], bank: [], coding: [], cases: [], codingTestQuestions: [], submissions: [],
   };
   const table = (name: string) => ({
     findUnique: async ({ where }: Row) => db[name].find((r) => matches(r, where)) ?? null,
@@ -78,6 +78,7 @@ function fakeDb() {
 
   const prisma: any = {
     user: table('users'),
+    proctoringReport: table('reports'),
     adminCredits: table('wallets'),
     creditTransaction: table('transactions'),
     test: table('tests'),
@@ -99,7 +100,7 @@ function fakeDb() {
       },
     },
   };
-  prisma.$transaction = async (fn: any) => fn(prisma);
+  prisma.$transaction = async (fn: any) => (typeof fn === 'function' ? fn(prisma) : Promise.all(fn));
   return { db, prisma };
 }
 

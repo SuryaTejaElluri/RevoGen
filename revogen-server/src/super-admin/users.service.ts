@@ -247,7 +247,11 @@ export class SuperAdminUsersService {
         `This recruiter owns ${tests + codingTests} test${tests + codingTests === 1 ? '' : 's'}. Suspend the account instead so candidates' results are kept.`,
       );
     }
-    await this.prisma.user.delete({ where: { id } });
+    // MCQ integrity reports reference attempts without a cascade; remove them first.
+    await this.prisma.$transaction([
+      this.prisma.proctoringReport.deleteMany({ where: { attempt: { userId: id } } }),
+      this.prisma.user.delete({ where: { id } }),
+    ]);
     return { deleted: true, id };
   }
 }

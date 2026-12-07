@@ -51,11 +51,32 @@ export class TestsController {
     return this.testsService.getInvitations(id, req.user.userId);
   }
 
+  // ─── Admin: Remove an unused invitation ───────────────────────────────────────
+  @UseGuards(AuthGuard('jwt'), AdminGuard)
+  @Delete(':id/invitations/:invitationId')
+  removeInvitation(@Param('id') id: string, @Param('invitationId') invitationId: string, @Request() req) {
+    return this.testsService.removeInvitation(id, invitationId, req.user.userId);
+  }
+
   // ─── Admin: Get Modules ───────────────────────────────────────────────────────
   @UseGuards(AuthGuard('jwt'), AdminGuard)
   @Get(':id/modules')
   getModules(@Param('id') id: string, @Request() req) {
     return this.testsService.getModules(id, req.user.userId);
+  }
+
+  // ─── Admin: Full test with answers (owner only) ──────────────────────────────
+  @UseGuards(AuthGuard('jwt'), AdminGuard)
+  @Get(':id/manage')
+  getForOwner(@Param('id') id: string, @Request() req) {
+    return this.testsService.getForOwner(id, req.user.userId);
+  }
+
+  // ─── Admin: Remove a question from a test (owner only) ───────────────────────
+  @UseGuards(AuthGuard('jwt'), AdminGuard)
+  @Delete(':id/questions/:questionId')
+  removeQuestion(@Param('id') id: string, @Param('questionId') questionId: string, @Request() req) {
+    return this.testsService.removeQuestion(id, questionId, req.user.userId);
   }
 
   // ─── Admin: Add Question ──────────────────────────────────────────────────────

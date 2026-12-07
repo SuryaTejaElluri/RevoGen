@@ -8,13 +8,20 @@ export class SaError extends Error {
   }
 }
 
+type Opts = { method?: string; body?: unknown; signal?: AbortSignal };
+
 /** Call /super-admin/*: adds the token, parses JSON, and turns errors into readable messages. */
-export async function sa<T>(path: string, opts: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+export function sa<T>(path: string, opts: Opts = {}): Promise<T> {
+  return api<T>(`/super-admin${path}`, opts);
+}
+
+/** Call any API route with the signed-in user's token (same error handling as `sa`). */
+export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
   const token = getToken();
   if (!token) throw new SaError(401, ['Your session has ended. Please sign in again.']);
   let res: Response;
   try {
-    res = await fetch(`${API_BASE_URL}/super-admin${path}`, {
+    res = await fetch(`${API_BASE_URL}${path}`, {
       method: opts.method ?? 'GET',
       headers: { Authorization: `Bearer ${token}`, ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,

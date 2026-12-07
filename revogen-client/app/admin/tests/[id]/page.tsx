@@ -1,71 +1,13 @@
 'use client';
 
-import { getToken } from '@/lib/auth';
 import { useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { API_BASE_URL } from '@/lib/api';
+import { Loading } from '@/components/super-admin/ui';
 
-export default function ResultsRouterPage() {
-  const params = useParams();
+// A test's home is its management page (questions, invites, results).
+export default function TestHome() {
+  const { id } = useParams<{ id: string }>();
   const router = useRouter();
-
-  const id = params.id as string;
-
-  useEffect(() => {
-    loadTest();
-  }, []);
-
-  const loadTest = async () => {
-    try {
-      const token =
-        getToken();
-
-      const response =
-        await fetch(
-          `${API_BASE_URL}/tests/${id}`,
-          {
-            headers: {
-              Authorization:
-                `Bearer ${token}`,
-            },
-          },
-        );
-
-      const test =
-        await response.json();
-
-      if (
-        test.securityLevel ===
-        'PRO'
-      ) {
-        router.replace(
-          `/admin/tests/${id}/results/pro`,
-        );
-      } else {
-        router.replace(
-          `/admin/tests/${id}/results/basic`,
-        );
-      }
-    } catch (error) {
-      console.error(error);
-
-      router.replace(
-        `/admin/tests/${id}`,
-      );
-    }
-  };
-
-  return (
-    <div
-      style={{
-        display: 'flex',
-        justifyContent:
-          'center',
-        alignItems: 'center',
-        height: '100vh',
-      }}
-    >
-      Loading Results...
-    </div>
-  );
+  useEffect(() => { router.replace(`/admin/tests/${id}/questions`); }, [id, router]);
+  return <Loading label="Opening test…" />;
 }

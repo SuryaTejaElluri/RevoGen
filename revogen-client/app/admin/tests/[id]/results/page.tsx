@@ -1,61 +1,25 @@
-﻿'use client';
-import { getToken } from '@/lib/auth';
-import { API_BASE_URL } from '@/lib/api';
+'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import { api, errorMessages } from '@/components/recruiter/lib';
+import { ErrorList, Loading, SaIcon } from '@/components/super-admin/ui';
 
+// Sends you to the Basic or Pro results view, depending on the test's security level.
 export default function ResultsRouter() {
-  const params = useParams();
+  const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const [errors, setErrors] = useState<string[]>([]);
 
   useEffect(() => {
-    loadTest();
-  }, []);
+    api<{ securityLevel: string }>(`/tests/${id}/manage`)
+      .then((t) => router.replace(`/admin/tests/${id}/results/${t.securityLevel === 'PRO' ? 'pro' : 'basic'}`))
+      .catch((e) => setErrors(errorMessages(e)));
+  }, [id, router]);
 
-  const loadTest = async () => {
-    try {
-      const token =
-        getToken();
-
-      const response =
-        await fetch(
-          `${API_BASE_URL}/tests/${params.id}`,
-          {
-            headers: {
-              Authorization:
-                `Bearer ${token}`,
-            },
-          },
-        );
-
-      const test =
-        await response.json();
-
-      if (
-        test.securityLevel ===
-        'PRO'
-      ) {
-        router.replace(
-          `/admin/tests/${params.id}/results/pro`,
-        );
-      } else {
-        router.replace(
-          `/admin/tests/${params.id}/results/basic`,
-        );
-      }
-    } catch (error) {
-      console.error(error);
-    }
-  };
-
-  return (
-    <div
-      style={{
-        padding: '50px',
-      }}
-    >
-      Loading Results...
-    </div>
-  );
+  if (errors.length) {
+    return <div><Link href="/admin/tests" className="sa-crumb"><SaIcon name="back" size={14} />Tests</Link><ErrorList errors={errors} /></div>;
+  }
+  return <Loading label="Loading results…" />;
 }

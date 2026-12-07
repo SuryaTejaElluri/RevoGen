@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { requireMcq } from '../question-bank/mcq-input';
 import { correctLetter, isCorrectChoice, PAPER_TTL_MS, shuffle, signPaper, verifyPaper } from './practice-paper';
 import { PrismaService } from '../prisma/prisma.service';
 import { isValidEmail, normalizeEmail } from '../common/invitations';
@@ -29,6 +30,11 @@ export class TestsService {
 
   // ─── Create Test ─────────────────────────────────────────────────────────────
 
+  /**
+   * Create an MCQ test. Everything is checked first (title, duration, subjects,
+   * and that the bank has enough questions per subject), then the test and its
+   * questions are saved in one transaction — no half-created tests.
+   */
   async createTest(
     data: {
       title: string;
@@ -39,53 +45,48 @@ export class TestsService {
     },
     adminId: string,
   ) {
-    const test = await this.prisma.test.create({
-      data: {
-        title: data.title,
-        duration: data.duration,
-        securityLevel: data.securityLevel ?? 'BASIC',
-        createdById: adminId,
-        modules: { create: data.modules },
-      },
-      include: { modules: true },
-    });
+    const title = String(data?.title ?? '').trim();
+    if (title.length < 3 || title.length > 150) throw new BadRequestException('Title must be 3–150 characters.');
+    const duration = Number(data?.duration);
+    if (!Number.isInteger(duration) || duration < 5 || duration > 300) {
+      throw new BadRequestException('Duration must be a whole number of minutes between 5 and 300.');
+    }
+    const modules = (Array.isArray(data?.modules) ? data.modules : [])
+      .map((m) => ({ module: String(m?.module ?? '').trim(), questionCount: Number(m?.questionCount) }))
+      .filter((m) => m.module && m.questionCount > 0);
+    if (!modules.length) throw new BadRequestException('Pick at least one subject with one or more questions.');
+    const bad = modules.find((m) => !Number.isInteger(m.questionCount) || m.questionCount > 200);
+    if (bad) throw new BadRequestException(`${bad.module}: question count must be a whole number up to 200.`);
+    if (new Set(modules.map((m) => m.module.toLowerCase())).size !== modules.length) {
+      throw new BadRequestException('Each subject can only be added once.');
+    }
+    const securityLevel = data?.securityLevel === 'PRO' ? 'PRO' : 'BASIC';
 
-    if (data.autoGenerate !== false) {
-      for (const module of data.modules) {
-        const bankQuestions =
-          await this.prisma.questionBank.findMany({
-            where: { category: module.module },
-          });
-
-        if (bankQuestions.length < module.questionCount) {
-          throw new Error(
-            `${module.module} only has ${bankQuestions.length} questions available`,
-          );
-        }
-
-        const selected = [...bankQuestions]
-          .sort(() => Math.random() - 0.5)
-          .slice(0, module.questionCount);
-
-        for (const q of selected) {
-          await this.prisma.question.create({
-            data: {
-              question: q.question,
-              optionA: q.optionA,
-              optionB: q.optionB,
-              optionC: q.optionC,
-              optionD: q.optionD,
-              correctAnswer: q.correctAnswer,
-              testId: test.id,
-            },
-          });
-        }
+    // Draw the questions before saving anything.
+    const picked: { question: string; optionA: string; optionB: string; optionC: string; optionD: string; correctAnswer: string }[] = [];
+    if (data?.autoGenerate !== false) {
+      const short: string[] = [];
+      for (const m of modules) {
+        const pool = await this.prisma.questionBank.findMany({
+          where: { category: { equals: m.module, mode: 'insensitive' } },
+          select: { question: true, optionA: true, optionB: true, optionC: true, optionD: true, correctAnswer: true },
+        });
+        if (pool.length < m.questionCount) short.push(`${m.module} has ${pool.length} of ${m.questionCount}`);
+        else picked.push(...shuffle(pool).slice(0, m.questionCount));
+      }
+      if (short.length) {
+        throw new BadRequestException(`Not enough questions in the bank: ${short.join(', ')}. Lower the counts or add questions.`);
       }
     }
 
-    return this.prisma.test.findUnique({
-      where: { id: test.id },
-      include: { modules: true, questions: true },
+    return this.prisma.$transaction(async (tx) => {
+      const test = await tx.test.create({
+        data: { title, duration, securityLevel, createdById: adminId, modules: { create: modules } },
+      });
+      if (picked.length) {
+        await tx.question.createMany({ data: picked.map((q) => ({ ...q, testId: test.id })) });
+      }
+      return tx.test.findUnique({ where: { id: test.id }, include: { modules: true, questions: true } });
     });
   }
 
@@ -133,6 +134,28 @@ export class TestsService {
     return this.prisma.testModule.findMany({ where: { testId } });
   }
 
+  // ─── Manage (owner): test with answers, subjects and counts ───────────────────
+
+  async getForOwner(testId: string, adminId: string) {
+    await this.validateTestOwnership(testId, adminId);
+    return this.prisma.test.findUnique({
+      where: { id: testId },
+      include: {
+        modules: true,
+        questions: { orderBy: { createdAt: 'asc' } },
+        _count: { select: { invitations: true, attempts: true } },
+      },
+    });
+  }
+
+  async removeQuestion(testId: string, questionId: string, adminId: string) {
+    await this.validateTestOwnership(testId, adminId);
+    const q = await this.prisma.question.findFirst({ where: { id: questionId, testId }, select: { id: true } });
+    if (!q) throw new NotFoundException('Question not found in this test');
+    await this.prisma.question.delete({ where: { id: questionId } });
+    return { deleted: true, id: questionId };
+  }
+
   // ─── Add Question ─────────────────────────────────────────────────────────────
 
   async addQuestion(
@@ -148,9 +171,8 @@ export class TestsService {
     adminId: string,
   ) {
     await this.validateTestOwnership(testId, adminId);
-    return this.prisma.question.create({
-      data: { ...data, testId },
-    });
+    const { category: _category, ...q } = requireMcq({ ...(data ?? {}), category: 'General' });
+    return this.prisma.question.create({ data: { ...q, testId } });
   }
 
   // ─── Add Question from Bank ───────────────────────────────────────────────────
@@ -273,7 +295,11 @@ export class TestsService {
     await this.validateTestOwnership(testId, adminId);
     return this.prisma.attempt.findMany({
       where: { testId },
-      include: { user: true, test: true, proctoringReport: true },
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+        test: { select: { id: true, title: true, duration: true, securityLevel: true } },
+        proctoringReport: true,
+      },
       orderBy: { percentage: 'desc' },
     });
   }
@@ -306,10 +332,41 @@ export class TestsService {
 
   async getInvitations(testId: string, adminId: string) {
     await this.validateTestOwnership(testId, adminId);
-    return this.prisma.testInvitation.findMany({
+    const invitations = await this.prisma.testInvitation.findMany({
       where: { testId },
       orderBy: { createdAt: 'desc' },
     });
+    // Attach each invitee's score once they've submitted.
+    const users = invitations.length
+      ? await this.prisma.user.findMany({
+          where: { OR: invitations.map((i) => ({ email: { equals: i.email, mode: 'insensitive' as const } })) },
+          select: { id: true, email: true },
+        })
+      : [];
+    const attempts = users.length
+      ? await this.prisma.attempt.findMany({
+          where: { testId, userId: { in: users.map((u) => u.id) } },
+          select: { userId: true, percentage: true, createdAt: true },
+        })
+      : [];
+    const userByEmail = new Map(users.map((u) => [u.email.toLowerCase(), u.id]));
+    return invitations.map((i) => {
+      const uid = userByEmail.get(i.email.toLowerCase());
+      const attempt = attempts.find((a) => a.userId === uid);
+      return { ...i, score: attempt?.percentage ?? null, submittedAt: attempt?.createdAt ?? null };
+    });
+  }
+
+  /** Remove an invitation that hasn't been used yet. */
+  async removeInvitation(testId: string, invitationId: string, adminId: string) {
+    await this.validateTestOwnership(testId, adminId);
+    const inv = await this.prisma.testInvitation.findFirst({ where: { id: invitationId, testId } });
+    if (!inv) throw new NotFoundException('Invitation not found');
+    if (inv.status === 'COMPLETED') {
+      throw new BadRequestException('This candidate has already taken the test, so the invitation stays with their result.');
+    }
+    await this.prisma.testInvitation.delete({ where: { id: invitationId } });
+    return { deleted: true, id: invitationId };
   }
 
   // ─── Candidate: get assigned tests ────────────────────────────────────────────
@@ -435,7 +492,12 @@ export class TestsService {
 
   async deleteTest(testId: string, adminId: string) {
     await this.validateTestOwnership(testId, adminId);
-    await this.prisma.test.delete({ where: { id: testId } });
+    // Integrity reports reference attempts without a cascade, so they'd block the
+    // delete; remove them first, then the test (attempts/questions/invites cascade).
+    await this.prisma.$transaction([
+      this.prisma.proctoringReport.deleteMany({ where: { attempt: { testId } } }),
+      this.prisma.test.delete({ where: { id: testId } }),
+    ]);
     return { success: true };
   }
 

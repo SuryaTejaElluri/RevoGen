@@ -37,30 +37,41 @@ export class CodingTestsService {
     PHONE_DETECTED: 35,
   };
 
+  /**
+   * Create a coding test. Everything is checked first (title, duration, security
+   * level, and that every chosen problem exists), then the test and its problem
+   * list are saved in one transaction.
+   */
   async create(dto: CreateCodingTestDto, userId: string) {
-    const codingTest = await this.prisma.codingTest.create({
-      data: {
-        title: dto.title,
-        description: dto.description,
-        duration: dto.duration,
-        securityLevel: dto.securityLevel as any,
-        createdById: userId,
-      },
+    const title = String(dto?.title ?? '').trim();
+    if (title.length < 3 || title.length > 150) throw new BadRequestException('Title must be 3–150 characters.');
+    const description = String(dto?.description ?? '').trim();
+    if (description.length > 2000) throw new BadRequestException('Description must be at most 2000 characters.');
+    const duration = Number(dto?.duration);
+    if (!Number.isInteger(duration) || duration < 5 || duration > 300) {
+      throw new BadRequestException('Duration must be a whole number of minutes between 5 and 300.');
+    }
+    const securityLevel = String(dto?.securityLevel ?? '').toUpperCase();
+    if (securityLevel !== 'BASIC' && securityLevel !== 'PRO') throw new BadRequestException('Security level must be Basic or Pro.');
+    const ids = Array.isArray(dto?.questionIds) ? [...new Set(dto.questionIds.map(String))] : [];
+    if (!ids.length) throw new BadRequestException('Pick at least one problem.');
+    if (ids.length > 20) throw new BadRequestException('A coding test can have at most 20 problems.');
+    const found = await this.prisma.codingQuestionBank.count({ where: { id: { in: ids } } });
+    if (found !== ids.length) throw new BadRequestException('One or more chosen problems no longer exist. Refresh and try again.');
+
+    const codingTest = await this.prisma.$transaction(async (tx) => {
+      const t = await tx.codingTest.create({
+        data: { title, description: description || null, duration, securityLevel: securityLevel as 'BASIC' | 'PRO', createdById: userId },
+      });
+      await tx.codingTestQuestion.createMany({
+        data: ids.map((questionId, index) => ({ codingTestId: t.id, questionId, order: index + 1 })),
+      });
+      return t;
     });
 
-    await this.prisma.codingTestQuestion.createMany({
-      data: dto.questionIds.map((questionId, index) => ({
-        codingTestId: codingTest.id,
-        questionId,
-        order: index + 1,
-      })),
-    });
-
-    return {
-      success: true,
-      codingTestId: codingTest.id,
-    };
+    return { success: true, codingTestId: codingTest.id };
   }
+
 
   async findAll(userId: string) {
     return this.prisma.codingTest.findMany({
@@ -73,20 +84,22 @@ export class CodingTestsService {
       include: {
         questions: {
           include: {
-            question: true,
+            question: { select: { id: true, title: true, difficulty: true, category: true } },
           },
         },
+        _count: { select: { invitations: true, attempts: true } },
       },
     });
   }
 
   async findOne(id: string, userId: string) {
-    return this.prisma.codingTest.findFirst({
+    const test = await this.prisma.codingTest.findFirst({
       where: {
         id,
         createdById: userId,
       },
       include: {
+        _count: { select: { invitations: true, attempts: true } },
         questions: {
           orderBy: {
             order: 'asc',
@@ -101,6 +114,8 @@ export class CodingTestsService {
         },
       },
     });
+    if (!test) throw new NotFoundException('Coding test not found');
+    return test;
   }
 
   // Invitation limits by security level

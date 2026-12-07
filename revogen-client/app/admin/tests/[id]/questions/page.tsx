@@ -1,594 +1,265 @@
 ﻿'use client';
 
-import { getToken } from '@/lib/auth';
-import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import AdminNavbar from '@/components/AdminNavbar';
-import { API_BASE_URL } from '@/lib/api';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { api, errorMessages, qs, SECURITY_META } from '@/components/recruiter/lib';
+import McqForm, { checkMcq, EMPTY_MCQ, LETTERS, letterOf, mcqBody, type McqValue } from '@/components/recruiter/McqForm';
+import { Confirm, Empty, ErrorList, Loading, Modal, SaIcon, SearchBox, useDebounced, useToast } from '@/components/super-admin/ui';
 
-interface Question {
-  id: string;
-  question: string;
-  optionA: string;
-  optionB: string;
-  optionC: string;
-  optionD: string;
-  correctAnswer: string;
+interface Q { id: string; question: string; optionA: string; optionB: string; optionC: string; optionD: string; correctAnswer: string }
+interface TestFull {
+  id: string; title: string; duration: number; securityLevel: string; isPractice: boolean; createdAt: string;
+  modules: { id: string; module: string; questionCount: number }[];
+  questions: Q[];
+  _count: { invitations: number; attempts: number };
 }
+interface BankQ extends Q { category: string }
 
-interface Test {
-  id: string;
-  title: string;
-  category?: string;
-  duration: number;
-  securityLevel: string;
-  questions: Question[];
-}
+export default function ManageTestPage() {
+  const { id } = useParams<{ id: string }>();
+  const toast = useToast();
+  const [test, setTest] = useState<TestFull | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [search, setSearch] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [fromBank, setFromBank] = useState(false);
+  const [removing, setRemoving] = useState<Q | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
 
-const OPTION_LABELS = ['A', 'B', 'C', 'D'] as const;
-
-function getOptionText(q: Question, letter: string) {
-  if (letter === 'A') return q.optionA;
-  if (letter === 'B') return q.optionB;
-  if (letter === 'C') return q.optionC;
-  return q.optionD;
-}
-
-export default function TestQuestionsPage() {
-  const params   = useParams();
-  const router   = useRouter();
-  const testId   = params.id as string;
-
-  const [test, setTest]       = useState<Test | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch]   = useState('');
+  const load = useCallback(async () => {
+    try {
+      setTest(await api<TestFull>(`/tests/${id}/manage`));
+      setErrors([]);
+    } catch (e) {
+      setErrors(errorMessages(e));
+    }
+  }, [id]);
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const token = getToken();
-        const res   = await fetch(`${API_BASE_URL}/tests/${testId}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const data  = await res.json();
-        setTest(data);
-      } catch (e) {
-        console.error(e);
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-  }, [testId]);
+    const t = setTimeout(load, 0);
+    return () => clearTimeout(t);
+  }, [load]);
 
-  const filtered = (test?.questions ?? []).filter(q =>
-    q.question.toLowerCase().includes(search.toLowerCase())
-  );
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (test?.questions ?? []).map((x, i) => ({ ...x, n: i + 1 }))
+      .filter((x) => !q || [x.question, x.optionA, x.optionB, x.optionC, x.optionD].some((t) => t.toLowerCase().includes(q)));
+  }, [test, search]);
+
+  const remove = async () => {
+    if (!removing) return;
+    setRemoveBusy(true);
+    try {
+      await api(`/tests/${id}/questions/${removing.id}`, { method: 'DELETE' });
+      toast('Question removed from this test.');
+      setRemoving(null);
+      load();
+    } catch (e) {
+      toast(errorMessages(e).join(' '), 'bad');
+    } finally {
+      setRemoveBusy(false);
+    }
+  };
+
+  if (!test) {
+    return errors.length ? (
+      <div><Link href="/admin/tests" className="sa-crumb"><SaIcon name="back" size={14} />Tests</Link><ErrorList errors={errors} /></div>
+    ) : <Loading label="Loading test…" />;
+  }
+
+  const sec = SECURITY_META[test.securityLevel] ?? SECURITY_META.BASIC;
 
   return (
-    <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+    <div className="fade">
+      <Link href="/admin/tests?type=mcq" className="sa-crumb"><SaIcon name="back" size={14} />Tests</Link>
+      <div className="sa-head">
+        <div>
+          <h1>{test.title}</h1>
+          <div className="chips" style={{ marginTop: 8 }}>
+            <span className="chip indigo">MCQ</span>
+            <span className={`chip ${sec.chip}`} title={sec.hint}>{sec.label} security</span>
+            <span className="chip"><SaIcon name="clock" size={12} />{test.duration} min</span>
+            {test.isPractice && <span className="chip amber">Practice</span>}
+          </div>
+        </div>
+        <div className="act">
+          <Link href={`/admin/tests/${id}/results`} className="btn"><SaIcon name="chart" size={16} />Results</Link>
+          <Link href={`/admin/tests/${id}/invite`} className="btn dark"><SaIcon name="mail" size={16} />Invite candidates</Link>
+        </div>
+      </div>
 
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      <div className="grid sa-kpis">
+        <div className="tile dark"><div className="lbl"><SaIcon name="list" size={15} />Questions</div><div className="num">{test.questions.length}</div><div className="sub">~{test.questions.length ? Math.round((test.duration * 60) / test.questions.length) : 0}s each</div></div>
+        <div className="tile indigo"><div className="lbl"><SaIcon name="mail" size={15} />Invited</div><div className="num">{test._count.invitations}</div><div className="sub">candidates</div></div>
+        <div className="tile lime"><div className="lbl"><SaIcon name="check" size={15} />Attempts</div><div className="num">{test._count.attempts}</div><div className="sub">submitted</div></div>
+        <div className="tile amber"><div className="lbl"><SaIcon name="grid" size={15} />Subjects</div><div className="num">{test.modules.length}</div>
+          <div className="sub">{test.modules.map((m) => `${m.questionCount} ${m.module}`).join(' · ') || 'Hand-picked questions'}</div></div>
+      </div>
 
-        :root {
-          --bg:           #090c12;
-          --surface:      #10141e;
-          --surface-2:    #161b27;
-          --card:         #1b2130;
-          --border:       #232a3a;
-          --border-h:     #323c52;
-          --accent:       #6366f1;
-          --accent-b:     #818cf8;
-          --accent-soft:  rgba(99,102,241,0.13);
-          --accent-glow:  rgba(99,102,241,0.28);
-          --success:      #22c55e;
-          --success-b:    #4ade80;
-          --success-soft: rgba(34,197,94,0.11);
-          --danger:       #ef4444;
-          --danger-b:     #f87171;
-          --danger-soft:  rgba(239,68,68,0.11);
-          --warn:         #f59e0b;
-          --warn-b:       #fbbf24;
-          --warn-soft:    rgba(245,158,11,0.11);
-          --purple:       #a78bfa;
-          --purple-soft:  rgba(167,139,250,0.13);
-          --text:         #f1f5f9;
-          --text-2:       #8b96a8;
-          --text-3:       #4b5468;
-          --font:         'Plus Jakarta Sans', sans-serif;
-          --mono:         'JetBrains Mono', monospace;
-          --r-sm:         8px;
-          --r-md:         12px;
-          --r-lg:         16px;
-          --r-xl:         20px;
-        }
+      {test._count.attempts > 0 && (
+        <div className="alert info" style={{ marginTop: 12 }}>
+          {test._count.attempts} candidate{test._count.attempts === 1 ? ' has' : 's have'} already taken this test. Changes apply only to attempts from now on, so scores may not be comparable.
+        </div>
+      )}
 
-        body { background: var(--bg); font-family: var(--font); color: var(--text); }
-
-        .shell {
-          min-height: 100vh;
-          background: var(--bg);
-          background-image:
-            radial-gradient(ellipse 65% 30% at 15% -5%, rgba(99,102,241,0.09) 0%, transparent 55%),
-            radial-gradient(ellipse 55% 25% at 85% 0%, rgba(167,139,250,0.06) 0%, transparent 50%);
-        }
-
-        .container {
-          max-width: 900px;
-          margin: 0 auto;
-          padding: 32px 24px 80px;
-        }
-
-        /* ── Back button ── */
-        .back-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 7px;
-          font-size: 13px;
-          font-weight: 600;
-          color: var(--text-2);
-          background: none;
-          border: none;
-          cursor: pointer;
-          padding: 0;
-          margin-bottom: 24px;
-          font-family: var(--font);
-          transition: color 0.15s;
-        }
-        .back-btn:hover { color: var(--text); }
-
-        /* ── Page header ── */
-        .page-header {
-          display: flex;
-          align-items: flex-start;
-          justify-content: space-between;
-          gap: 16px;
-          margin-bottom: 28px;
-          flex-wrap: wrap;
-        }
-        .header-left { display: flex; align-items: center; gap: 14px; }
-        .header-icon {
-          width: 48px; height: 48px;
-          background: linear-gradient(135deg, var(--accent), var(--purple));
-          border-radius: var(--r-md);
-          display: flex; align-items: center; justify-content: center;
-          font-size: 22px;
-          box-shadow: 0 4px 20px var(--accent-glow);
-          flex-shrink: 0;
-        }
-        .page-title {
-          font-size: 22px;
-          font-weight: 800;
-          letter-spacing: -0.4px;
-          color: var(--text);
-        }
-        .page-sub {
-          font-size: 13px;
-          color: var(--text-2);
-          margin-top: 3px;
-        }
-
-        /* ── Stats row ── */
-        .stats-row {
-          display: flex;
-          gap: 10px;
-          flex-wrap: wrap;
-          margin-bottom: 24px;
-        }
-        .stat-chip {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 6px 14px;
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: 20px;
-          font-size: 12px;
-          font-weight: 600;
-          color: var(--text-2);
-          font-family: var(--mono);
-        }
-        .stat-chip.blue   { background: var(--accent-soft);  border-color: rgba(99,102,241,0.25); color: var(--accent-b); }
-        .stat-chip.green  { background: var(--success-soft); border-color: rgba(34,197,94,0.25);  color: var(--success-b); }
-        .stat-chip.yellow { background: var(--warn-soft);    border-color: rgba(245,158,11,0.25); color: var(--warn-b); }
-        .stat-chip.purple { background: var(--purple-soft);  border-color: rgba(167,139,250,0.25); color: var(--purple); }
-
-        /* ── Toolbar ── */
-        .toolbar {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 12px;
-          margin-bottom: 20px;
-          flex-wrap: wrap;
-        }
-        .search-box {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: var(--r-sm);
-          padding: 9px 14px;
-          flex: 1;
-          max-width: 380px;
-          transition: border-color 0.15s;
-        }
-        .search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-        .search-box input {
-          background: none;
-          border: none;
-          outline: none;
-          color: var(--text);
-          font-size: 13px;
-          font-family: var(--font);
-          width: 100%;
-        }
-        .search-box input::placeholder { color: var(--text-3); }
-        .search-icon { color: var(--text-3); font-size: 14px; flex-shrink: 0; }
-
-        .toolbar-right { display: flex; gap: 8px; align-items: center; }
-
-        .ghost-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 8px 14px;
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: var(--r-sm);
-          font-family: var(--font);
-          font-size: 12px;
-          font-weight: 600;
-          color: var(--text-2);
-          cursor: pointer;
-          transition: background 0.15s, border-color 0.15s, color 0.15s;
-          white-space: nowrap;
-        }
-        .ghost-btn:hover { background: var(--surface-2); border-color: var(--border-h); color: var(--text); }
-
-        .count-label {
-          font-size: 12px;
-          color: var(--text-3);
-          font-family: var(--mono);
-          white-space: nowrap;
-        }
-        .count-label strong { color: var(--text-2); }
-
-        /* ── Question Card ── */
-        .q-card {
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: var(--r-xl);
-          margin-bottom: 12px;
-          overflow: hidden;
-          transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
-          position: relative;
-        }
-        .q-card::before {
-          content: '';
-          position: absolute;
-          left: 0; top: 0; bottom: 0;
-          width: 3px;
-          background: linear-gradient(180deg, var(--accent), var(--purple));
-          opacity: 0.7;
-        }
-        .q-card:hover {
-          border-color: var(--border-h);
-          box-shadow: 0 8px 28px rgba(0,0,0,0.4);
-          transform: translateY(-2px);
-        }
-
-        .q-top {
-          padding: 20px 24px 16px 28px;
-          display: flex;
-          align-items: flex-start;
-          gap: 16px;
-        }
-        .q-num {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          width: 32px;
-          height: 32px;
-          min-width: 32px;
-          border-radius: 8px;
-          background: var(--accent-soft);
-          border: 1px solid rgba(99,102,241,0.25);
-          font-family: var(--mono);
-          font-size: 12px;
-          font-weight: 700;
-          color: var(--accent-b);
-          flex-shrink: 0;
-          margin-top: 2px;
-        }
-        .q-text {
-          font-size: 15px;
-          font-weight: 600;
-          line-height: 1.65;
-          color: var(--text);
-          flex: 1;
-        }
-        .reveal-toggle {
-          display: inline-flex;
-          align-items: center;
-          gap: 5px;
-          padding: 5px 12px;
-          border-radius: 20px;
-          font-size: 11px;
-          font-weight: 700;
-          font-family: var(--font);
-          cursor: pointer;
-          border: 1px solid;
-          transition: all 0.15s;
-          white-space: nowrap;
-          flex-shrink: 0;
-          background: none;
-        }
-        .reveal-toggle.hidden {
-          border-color: rgba(99,102,241,0.3);
-          color: var(--accent-b);
-          background: var(--accent-soft);
-        }
-        .reveal-toggle.hidden:hover {
-          background: rgba(99,102,241,0.22);
-          border-color: var(--accent);
-        }
-        .reveal-toggle.shown {
-          border-color: rgba(34,197,94,0.3);
-          color: var(--success-b);
-          background: var(--success-soft);
-        }
-        .reveal-toggle.shown:hover {
-          background: rgba(34,197,94,0.22);
-          border-color: var(--success);
-        }
-
-        /* ── Options Grid ── */
-        .options-grid {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 8px;
-          padding: 0 24px 20px 28px;
-        }
-        .option-row {
-          display: flex;
-          align-items: flex-start;
-          gap: 10px;
-          padding: 11px 14px;
-          border-radius: var(--r-md);
-          border: 1px solid var(--border);
-          background: var(--surface-2);
-          transition: border-color 0.15s, background 0.15s;
-        }
-        .option-row.correct {
-          border-color: rgba(34,197,94,0.4);
-          background: rgba(34,197,94,0.07);
-        }
-        .option-row.correct-hidden {
-          border-color: var(--border);
-          background: var(--surface-2);
-        }
-        .option-letter {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          width: 24px;
-          height: 24px;
-          min-width: 24px;
-          border-radius: 6px;
-          font-size: 11px;
-          font-weight: 700;
-          font-family: var(--mono);
-          flex-shrink: 0;
-          border: 1px solid var(--border);
-          background: var(--card);
-          color: var(--text-2);
-          transition: all 0.15s;
-        }
-        .option-row.correct .option-letter {
-          border-color: rgba(34,197,94,0.5);
-          background: rgba(34,197,94,0.15);
-          color: var(--success-b);
-        }
-        .option-text {
-          font-size: 13px;
-          line-height: 1.5;
-          color: var(--text-2);
-          padding-top: 3px;
-        }
-        .option-row.correct .option-text {
-          color: var(--success-b);
-          font-weight: 600;
-        }
-        .correct-badge {
-          display: inline-flex;
-          align-items: center;
-          gap: 4px;
-          font-size: 10px;
-          font-weight: 700;
-          color: var(--success-b);
-          margin-left: auto;
-          padding-left: 6px;
-          white-space: nowrap;
-          flex-shrink: 0;
-        }
-
-        /* ── Loading / Empty ── */
-        .center-screen {
-          min-height: 60vh;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .empty-card {
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: var(--r-xl);
-          padding: 56px 48px;
-          max-width: 400px;
-          text-align: center;
-        }
-        .big-icon { font-size: 44px; margin-bottom: 16px; }
-        .empty-title { font-size: 19px; font-weight: 700; margin-bottom: 8px; }
-        .empty-sub { font-size: 13px; color: var(--text-2); line-height: 1.7; }
-
-        .spinner {
-          width: 38px; height: 38px;
-          border: 3px solid var(--border);
-          border-top-color: var(--accent);
-          border-radius: 50%;
-          animation: spin 0.75s linear infinite;
-          margin: 0 auto 18px;
-        }
-        @keyframes spin { to { transform: rotate(360deg); } }
-
-        /* ── Skeleton ── */
-        .skel-card {
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: var(--r-xl);
-          padding: 22px 24px;
-          margin-bottom: 12px;
-          animation: pulse 1.5s ease-in-out infinite;
-        }
-        .skel-line {
-          background: var(--card);
-          border-radius: 4px;
-          height: 13px;
-          margin-bottom: 10px;
-        }
-        .skel-line.w-80 { width: 80%; }
-        .skel-line.w-50 { width: 50%; }
-        .skel-line.w-35 { width: 35%; }
-        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.45} }
-
-        @media (max-width: 640px) {
-          .options-grid { grid-template-columns: 1fr; }
-          .page-header { flex-direction: column; }
-          .toolbar { flex-direction: column; align-items: stretch; }
-          .search-box { max-width: 100%; }
-        }
-      `}</style>
-
-      <AdminNavbar />
-
-      <div className="shell">
-        <div className="container">
-
-          {/* Back */}
-          <button className="back-btn" onClick={() => router.back()}>
-            ← Back
-          </button>
-
-          {/* Loading skeletons */}
-          {loading && (
-            <>
-              <div style={{ height: 60, marginBottom: 28 }} />
-              {[1, 2, 3].map(i => (
-                <div key={i} className="skel-card">
-                  <div className="skel-line w-80" />
-                  <div className="skel-line w-50" />
-                  <div className="skel-line w-35" />
-                </div>
-              ))}
-            </>
-          )}
-
-          {/* No test */}
-          {!loading && !test && (
-            <div className="center-screen">
-              <div className="empty-card">
-                <div className="big-icon">⚠️</div>
-                <div className="empty-title">Assessment not found</div>
-                <div className="empty-sub">This assessment doesn't exist or you don't have access to it.</div>
-              </div>
-            </div>
-          )}
-
-          {/* Main content */}
-          {!loading && test && (
-            <>
-              {/* Page Header */}
-              <div className="page-header">
-                <div className="header-left">
-                  <div className="header-icon">❓</div>
-                  <div>
-                    <div className="page-title">{test.title}</div>
-                    <div className="page-sub">Question bank for this assessment</div>
+      <div className="tile line" style={{ marginTop: 12 }}>
+        <div className="sa-toolbar">
+          <SearchBox value={search} onChange={setSearch} placeholder="Search questions and options" label="Search questions" />
+          <span className="grow" />
+          <button className="btn" onClick={() => setFromBank(true)}><SaIcon name="list" size={16} />Add from bank</button>
+          <button className="btn dark" onClick={() => setAdding(true)}><SaIcon name="plus" size={16} />New question</button>
+        </div>
+        {test.questions.length === 0 ? (
+          <Empty title="Add questions to this test" action={<button className="btn dark" onClick={() => setFromBank(true)}><SaIcon name="list" size={16} />Add from bank</button>}>
+            Pick questions from the shared bank or write your own. Candidates can&apos;t start a test with no questions.
+          </Empty>
+        ) : shown.length === 0 ? <Empty title="No questions match">Try another search.</Empty> : (
+          <ol className="rc-qlist">
+            {shown.map((q) => {
+              const correct = letterOf(q);
+              return (
+                <li key={q.id}>
+                  <div className="rc-q-h">
+                    <span className="chip">Q{q.n}</span>
+                    <p>{q.question}</p>
+                    <button className="sa-icon-btn danger" aria-label={`Remove question ${q.n}`} title="Remove from test" onClick={() => setRemoving(q)}><SaIcon name="trash" size={16} /></button>
                   </div>
-                </div>
-              </div>
-
-              {/* Stats */}
-              <div className="stats-row">
-                <span className="stat-chip green">❓ {test.questions.length} Questions</span>
-                <span className="stat-chip yellow">⏱ {test.duration} min</span>
-                <span className="stat-chip blue">🔒 {test.securityLevel}</span>
-              </div>
-
-              {/* Toolbar */}
-              <div className="toolbar">
-                <div className="search-box">
-                  <span className="search-icon">🔍</span>
-                  <input
-                    type="text"
-                    placeholder="Search questions…"
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
-                  />
-                </div>
-                <div className="toolbar-right">
-                  <span className="count-label">
-                    Showing <strong>{filtered.length}</strong> of <strong>{test.questions.length}</strong>
-                  </span>
-                </div>
-              </div>
-
-              {/* Empty search */}
-              {filtered.length === 0 && (
-                <div className="center-screen" style={{ minHeight: 200 }}>
-                  <div style={{ textAlign: 'center', color: 'var(--text-3)' }}>
-                    <div style={{ fontSize: 32, marginBottom: 10 }}>🔍</div>
-                    <div style={{ fontSize: 14 }}>No questions match <strong style={{ color: 'var(--text-2)' }}>"{search}"</strong></div>
-                  </div>
-                </div>
-              )}
-
-              {/* Question Cards */}
-              {filtered.map((q, index) => (
-                <div key={q.id} className="q-card">
-                  <div className="q-top">
-                    <span className="q-num">{index + 1}</span>
-                    <p className="q-text">{q.question}</p>
-                  </div>
-
-                  <div className="options-grid">
-                    {OPTION_LABELS.map(letter => {
-                      const isCorrect = q.correctAnswer === getOptionText(q, letter);
+                  <div className="rc-q-opts">
+                    {LETTERS.map((l) => {
+                      const text = q[`option${l}` as 'optionA'];
                       return (
-                        <div
-                          key={letter}
-                          className={`option-row ${isCorrect ? 'correct' : 'correct-hidden'}`}
-                        >
-                          <span className="option-letter">{letter}</span>
-                          <span className="option-text">{getOptionText(q, letter)}</span>
-                          {isCorrect && (
-                            <span className="correct-badge">✓ Correct</span>
-                          )}
+                        <div key={l} className={l === correct ? 'right' : ''}>
+                          <span className="pt-l">{l}</span><span>{text}</span>{l === correct && <SaIcon name="check" size={15} />}
                         </div>
                       );
                     })}
                   </div>
-                </div>
-              ))}
-            </>
-          )}
-
-        </div>
+                  {!correct && <p className="t2" style={{ color: 'var(--rose)' }}>No option matches the stored answer “{q.correctAnswer}”. Remove and re-add this question.</p>}
+                </li>
+              );
+            })}
+          </ol>
+        )}
       </div>
-    </>
+
+      {adding && <AddQuestion testId={id} onClose={() => setAdding(false)} onAdded={() => { load(); }} />}
+      {fromBank && <AddFromBank testId={id} existing={test.questions} onClose={() => setFromBank(false)} onAdded={load} />}
+      {removing && (
+        <Confirm title="Remove this question?" tone="danger" action="Remove" busy={removeBusy} onConfirm={remove} onClose={() => setRemoving(null)}
+          body={<><p>“{removing.question.slice(0, 160)}{removing.question.length > 160 ? '…' : ''}”</p><p className="t2">It stays in the question bank; it&apos;s only removed from this test.</p></>} />
+      )}
+    </div>
+  );
+}
+
+function AddQuestion({ testId, onClose, onAdded }: { testId: string; onClose: () => void; onAdded: () => void }) {
+  const toast = useToast();
+  const [value, setValue] = useState<McqValue>(EMPTY_MCQ);
+  const [touched, setTouched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+
+  const save = async (again: boolean) => {
+    setTouched(true);
+    if (Object.keys(checkMcq(value, false)).length) return;
+    setBusy(true);
+    setErrors([]);
+    try {
+      await api(`/tests/${testId}/questions`, { method: 'POST', body: mcqBody(value, false) });
+      toast('Question added.');
+      onAdded();
+      if (again) { setValue(EMPTY_MCQ); setTouched(false); } else onClose();
+    } catch (e) {
+      setErrors(errorMessages(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal wide title="New question for this test" onClose={onClose} footer={
+      <>
+        <span className="t2" style={{ marginRight: 'auto', alignSelf: 'center' }}>Only added to this test, not the shared bank.</span>
+        <button className="btn" onClick={onClose} disabled={busy}>Cancel</button>
+        <button className="btn" onClick={() => save(true)} disabled={busy}>Save and add another</button>
+        <button className="btn dark" onClick={() => save(false)} disabled={busy}>{busy && <span className="spin" />}Add question</button>
+      </>
+    }>
+      <McqForm value={value} onChange={setValue} showErrors={touched} withCategory={false} idPrefix="tq" />
+      <ErrorList errors={errors} />
+    </Modal>
+  );
+}
+
+function AddFromBank({ testId, existing, onClose, onAdded }: { testId: string; existing: Q[]; onClose: () => void; onAdded: () => void }) {
+  const toast = useToast();
+  const [cats, setCats] = useState<{ category: string; count: number }[]>([]);
+  const [category, setCategory] = useState('');
+  const [search, setSearch] = useState('');
+  const debounced = useDebounced(search);
+  const [items, setItems] = useState<BankQ[] | null>(null);
+  const [added, setAdded] = useState<Set<string>>(new Set());
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const inTest = useMemo(() => new Set(existing.map((q) => q.question.trim().toLowerCase())), [existing]);
+
+  useEffect(() => {
+    api<{ category: string; count: number }[]>('/question-bank/stats').then((r) => setCats(Array.isArray(r) ? r : [])).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    api<BankQ[]>(`/question-bank${qs({ category })}`, { signal: ctrl.signal })
+      .then((r) => { setItems(Array.isArray(r) ? r : []); setErrors([]); })
+      .catch((e) => { if ((e as Error)?.name !== 'AbortError') setErrors(errorMessages(e)); });
+    return () => ctrl.abort();
+  }, [category]);
+
+  const visible = (items ?? []).filter((q) => !debounced.trim() || q.question.toLowerCase().includes(debounced.trim().toLowerCase())).slice(0, 60);
+
+  const add = async (q: BankQ) => {
+    setBusyId(q.id);
+    try {
+      await api(`/tests/${testId}/questions-bank/${q.id}`, { method: 'POST' });
+      setAdded((s) => new Set(s).add(q.id));
+      onAdded();
+    } catch (e) {
+      toast(errorMessages(e).join(' '), 'bad');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <Modal wide title="Add questions from the bank" onClose={onClose} footer={
+      <><span className="t2" style={{ marginRight: 'auto', alignSelf: 'center' }}>{added.size} added</span><button className="btn dark" onClick={onClose}>Done</button></>
+    }>
+      <div className="sa-toolbar" style={{ marginTop: -4 }}>
+        <SearchBox value={search} onChange={setSearch} placeholder="Search questions" label="Search bank" />
+        <select className="input" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Subject">
+          <option value="">All subjects</option>
+          {cats.map((c) => <option key={c.category} value={c.category}>{c.category} ({c.count})</option>)}
+        </select>
+      </div>
+      <ErrorList errors={errors} />
+      {!items ? <Loading /> : visible.length === 0 ? <Empty title="No questions found">Try another subject or search.</Empty> : (
+        <div className="rows" style={{ maxHeight: 420, overflowY: 'auto' }}>
+          {visible.map((q) => {
+            const done = added.has(q.id) || inTest.has(q.question.trim().toLowerCase());
+            return (
+              <div key={q.id} className="row" style={{ alignItems: 'flex-start' }}>
+                <span className="chip">{q.category}</span>
+                <div className="grow"><p style={{ margin: 0, fontSize: 14 }}>{q.question}</p></div>
+                {done ? <span className="chip green"><SaIcon name="check" size={12} />In test</span> : (
+                  <button className="btn sm" onClick={() => add(q)} disabled={busyId === q.id}>{busyId === q.id ? <span className="spin" /> : <SaIcon name="plus" size={14} />}Add</button>
+                )}
+              </div>
+            );
+          })}
+          {(items?.length ?? 0) > 60 && <p className="t2" style={{ padding: '10px 0' }}>Showing the first 60. Search or pick a subject to narrow it down.</p>}
+        </div>
+      )}
+    </Modal>
   );
 }

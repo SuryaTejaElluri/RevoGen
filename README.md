@@ -259,7 +259,7 @@ Found a security issue? Please report it privately to the maintainers rather tha
 
 ## 🗺️ Roadmap
 
-- [ ] Restyle the recruiter area to match the new design
+- [x] Restyle the recruiter area to match the new design
 - [ ] Evidence-weighted ATS score (skills used in experience vs. only listed)
 - [ ] Refund credits for invitations removed before the candidate starts
 - [ ] Email notifications when results are released
