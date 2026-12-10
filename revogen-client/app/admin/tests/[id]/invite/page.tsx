@@ -60,11 +60,14 @@ export default function McqInvitePage() {
       }
       rows={rows}
       resultsHref={`/admin/tests/${id}/results`}
-      note="MCQ invites are free. Each candidate can take the test once."
+      note="MCQ invites are free. Each candidate gets an email with the test details and a link, and can take the test once."
       onInvite={async (emails) => {
         try {
-          const r = await api<{ count: number }>(`/tests/${id}/invite`, { method: 'POST', body: { emails } });
-          toast(`Invited ${r.count} candidate${r.count === 1 ? '' : 's'}.`);
+          const r = await api<{ count: number; emailed?: number; emailFailed?: string[] }>(`/tests/${id}/invite`, { method: 'POST', body: { emails } });
+          toast(`Invited ${r.count} candidate${r.count === 1 ? '' : 's'} · ${r.emailed ?? r.count} email${(r.emailed ?? r.count) === 1 ? '' : 's'} sent.`);
+          if (r.emailFailed?.length) {
+            toast(`Couldn't email ${r.emailFailed.join(', ')}. They're invited and will see the test after signing in.`, 'bad');
+          }
           await loadInvites();
           return [];
         } catch (e) {

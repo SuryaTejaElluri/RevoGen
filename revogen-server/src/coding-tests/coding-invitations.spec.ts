@@ -111,6 +111,7 @@ describe('Coding test invitations for candidates without an account', () => {
   let tests: CodingTestsService;
   let attempts: CodingAttemptsService;
   let deduct: jest.Mock;
+  let mail: { sendCodingTestInvitation: jest.Mock };
 
   const ADMIN = 'admin-1';
 
@@ -137,11 +138,29 @@ describe('Coding test invitations for candidates without an account', () => {
       return { newBalance: w.balance };
     });
     const credits: any = { deductCreditsWithinTx: deduct };
-    const mail: any = {
-      sendCodingTestInvitation: jest.fn(async () => undefined),
-    };
-    tests = new CodingTestsService(prisma, credits, mail);
+    mail = { sendCodingTestInvitation: jest.fn(async () => undefined) };
+    tests = new CodingTestsService(prisma, credits, mail as any);
     attempts = new CodingAttemptsService(prisma);
+  });
+
+  it('emails the candidate for Basic and Pro tests alike, with the recruiter and problem count', async () => {
+    db.questions.push({ codingTestId: 'test-1', questionId: 'q1', order: 1 }, { codingTestId: 'test-1', questionId: 'q2', order: 2 });
+    db.codingTests.push({ id: 'test-pro', createdById: ADMIN, title: 'Pro round', securityLevel: 'PRO', duration: 60, description: '' });
+    const basic = await tests.inviteCandidate('test-1', { candidateEmail: 'a@x.dev' }, ADMIN);
+    const pro = await tests.inviteCandidate('test-pro', { candidateEmail: 'b@x.dev' }, ADMIN);
+    expect(basic.emailSent).toBe(true);
+    expect(pro.emailSent).toBe(true);
+    expect(mail.sendCodingTestInvitation).toHaveBeenCalledTimes(2);
+    expect(mail.sendCodingTestInvitation.mock.calls[0]).toEqual(['a@x.dev', null, 'Backend round', 'BASIC', 45, expect.stringMatching(/\/assigned-tests$/), { questionCount: 2, invitedBy: 'Recruiter' }]);
+    expect(mail.sendCodingTestInvitation.mock.calls[1][3]).toBe('PRO');
+  });
+
+  it('keeps the invitation when the email fails, and says so', async () => {
+    mail.sendCodingTestInvitation.mockRejectedValueOnce(new Error('Brevo down'));
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const res = await tests.inviteCandidate('test-1', { candidateEmail: 'c@x.dev' }, ADMIN);
+    expect(res.emailSent).toBe(false);
+    expect(db.invitations.some((i: any) => i.candidateEmail === 'c@x.dev')).toBe(true);
   });
 
   it('normalises emails', () => {

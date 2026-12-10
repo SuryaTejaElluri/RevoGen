@@ -8,10 +8,15 @@ import { requireMcq } from '../question-bank/mcq-input';
 import { correctLetter, isCorrectChoice, PAPER_TTL_MS, shuffle, signPaper, verifyPaper } from './practice-paper';
 import { PrismaService } from '../prisma/prisma.service';
 import { isValidEmail, normalizeEmail } from '../common/invitations';
+import { MailService } from '../mail/mail.service';
+import { clientUrl } from '../mail/templates';
 
 @Injectable()
 export class TestsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private readonly mail: MailService,
+  ) {}
 
   // ─── Ownership Helper ────────────────────────────────────────────────────────
 
@@ -320,12 +325,57 @@ export class TestsService {
       throw new BadRequestException('Enter at least one valid email address.');
     }
 
+    if (clean.length > 200) throw new BadRequestException('Invite at most 200 candidates at a time.');
+
+    const before = await this.prisma.testInvitation.findMany({
+      where: { testId, email: { in: clean } },
+      select: { email: true },
+    });
     await this.prisma.testInvitation.createMany({
       data: clean.map((email) => ({ email, testId })),
       skipDuplicates: true,
     });
 
-    return { message: 'Invitations created successfully', count: clean.length };
+    // Email every invitee (re-inviting someone re-sends it). A failed email never
+    // undoes the invitation; the counts tell the recruiter what went out.
+    const [test, recruiter, questionCount, users] = await Promise.all([
+      this.prisma.test.findUnique({ where: { id: testId }, select: { title: true, duration: true, securityLevel: true } }),
+      this.prisma.user.findUnique({ where: { id: adminId }, select: { name: true, email: true } }),
+      this.prisma.question.count({ where: { testId } }),
+      this.prisma.user.findMany({
+        where: { OR: clean.map((email) => ({ email: { equals: email, mode: 'insensitive' as const } })) },
+        select: { email: true, name: true },
+      }),
+    ]);
+    const nameOf = new Map(users.map((u) => [u.email.toLowerCase(), u.name]));
+    const failed: string[] = [];
+    for (const email of clean) {
+      try {
+        await this.mail.sendTestInvitation(email, {
+          kind: 'MCQ',
+          candidateName: nameOf.get(email) ?? null,
+          testTitle: test?.title ?? 'MCQ assessment',
+          securityLevel: test?.securityLevel ?? 'BASIC',
+          duration: test?.duration ?? 30,
+          questionCount,
+          invitedBy: recruiter?.name || recruiter?.email || null,
+          url: clientUrl('/assigned-tests'),
+        });
+      } catch (err) {
+        failed.push(email);
+        console.error(`Failed to send MCQ invitation email to ${email}`, (err as Error)?.message);
+      }
+    }
+
+    const alreadyInvited = before.length;
+    return {
+      message: 'Invitations created successfully',
+      count: clean.length,
+      newInvites: clean.length - alreadyInvited,
+      alreadyInvited,
+      emailed: clean.length - failed.length,
+      emailFailed: failed,
+    };
   }
 
   // ─── Get Invitations (admin-scoped) ───────────────────────────────────────────

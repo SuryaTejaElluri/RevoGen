@@ -5,6 +5,7 @@ import { CreateCodingTestDto } from './dto/create-coding-test.dto';
 import { CreditsService } from '../credits/credits.service';
 import { CREDIT_COST } from '../common/constants/credits.constants';
 import { MailService } from '../mail/mail.service';
+import { clientUrl } from '../mail/templates';
 import {
   isValidEmail,
   linkPendingCodingInvitations,
@@ -240,24 +241,33 @@ export class CodingTestsService {
 
     const newCount = isNew ? currentCount + 1 : currentCount;
 
-    // Send invitation email (don't fail the invitation if email fails)
+    // Send the invitation email for every security level (Basic and Pro).
+    // A failed email never undoes the invitation; the result says whether it went out.
+    let emailSent = true;
     try {
+      const [problems, recruiter] = await Promise.all([
+        this.prisma.codingTestQuestion.count({ where: { codingTestId } }),
+        this.prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } }),
+      ]);
       await this.mailService.sendCodingTestInvitation(
         candidateEmail,
         existingUser?.name ?? null,
         test.title,
         test.securityLevel,
         test.duration,
-        `${process.env.CLIENT_URL}/assigned-tests`,
+        clientUrl('/assigned-tests'),
+        { questionCount: problems, invitedBy: recruiter?.name || recruiter?.email || null },
       );
     } catch (err) {
-      console.error('Failed to send coding test invitation email', err);
+      emailSent = false;
+      console.error('Failed to send coding test invitation email', (err as Error)?.message);
     }
 
     return {
       success: true,
       invitationId: invitation.id,
       alreadyInvited: !isNew,
+      emailSent,
       pending: !invitation.userId,
       currentCount: newCount,
       limit,

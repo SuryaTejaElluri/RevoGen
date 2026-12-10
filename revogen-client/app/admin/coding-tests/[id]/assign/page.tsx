@@ -84,10 +84,12 @@ export default function CodingAssignPage() {
       onInvite={async (emails) => {
         // One at a time so the credit balance and invite checks stay exact.
         const failures: string[] = [];
+        const notEmailed: string[] = [];
         let ok = 0;
         for (const candidateEmail of emails) {
           try {
-            await api(`/coding-tests/${id}/invite`, { method: 'POST', body: { candidateEmail } });
+            const r = await api<{ emailSent?: boolean }>(`/coding-tests/${id}/invite`, { method: 'POST', body: { candidateEmail } });
+            if (r?.emailSent === false) notEmailed.push(candidateEmail);
             ok++;
           } catch (e) {
             const msg = errorMessages(e).join(' ');
@@ -95,7 +97,8 @@ export default function CodingAssignPage() {
             if (/credit|limit/i.test(msg)) break; // the rest would fail the same way
           }
         }
-        if (ok) toast(`Invited ${ok} candidate${ok === 1 ? '' : 's'}.`);
+        if (ok) toast(`Invited ${ok} candidate${ok === 1 ? '' : 's'} · ${ok - notEmailed.length} email${ok - notEmailed.length === 1 ? '' : 's'} sent.`);
+        if (notEmailed.length) toast(`Couldn't email ${notEmailed.join(', ')}. They're invited and will see the test after signing in.`, 'bad');
         refresh();
         await loadInvites();
         return failures;

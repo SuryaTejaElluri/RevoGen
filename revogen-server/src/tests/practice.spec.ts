@@ -104,7 +104,8 @@ function setup() {
   };
   prisma.$transaction = async (fn: any) => (typeof fn === 'function' ? fn(prisma) : Promise.all(fn));
 
-  return { db, service: new TestsService(prisma) };
+  const mail: any = { sendTestInvitation: jest.fn(async () => undefined) };
+  return { db, mail, service: new TestsService(prisma, mail) };
 }
 
 beforeAll(() => {
