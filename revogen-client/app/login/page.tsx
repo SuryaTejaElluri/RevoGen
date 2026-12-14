@@ -47,14 +47,12 @@ function LoginContent() {
   return (
     <AuthShell
       kicker="Welcome back"
-      title={<>Pick up where<br />you <em>left off.</em></>}
-      sub="Your tests, results and resume checks are waiting. Log in to keep hiring, or keep preparing, on evidence."
-      topRight={<>New here? <Link href="/register" className="link">Create an account<AuthIcon name="arrow" size={13} /></Link></>}
+      title={<>Pick up right<br />where you left off.</>}
+      sub="Your tests, results and resume checks are waiting for you."
     >
       <form className="form" onSubmit={login} noValidate>
-        <div className="form-ico"><AuthIcon name="key" size={20} /></div>
-        <h2>Log in to Revogen</h2>
-        <p className="lead">Use the email you signed up with.</p>
+        <h2>Welcome back</h2>
+        <p className="lead">New to Revogen? <Link href="/register">Create an account</Link></p>
 
         {justRegistered && !error && (
           <div className="alert ok" role="status">
@@ -71,37 +69,30 @@ function LoginContent() {
 
         <div className="fields">
           <div className="field">
-            <label htmlFor="l-email">Email</label>
+            <label htmlFor="l-email" className="sr">Email</label>
             <div className="ctl">
-              <AuthIcon name="mail" />
-              <input id="l-email" type="email" placeholder="name@company.com" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" autoFocus />
+              <input id="l-email" type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" autoFocus />
             </div>
           </div>
           <div className="field">
-            <label htmlFor="l-pass">Password <Link href="/forgot-password">Forgot password?</Link></label>
+            <label htmlFor="l-pass" className="sr">Password</label>
             <div className="ctl">
-              <AuthIcon name="lock" />
-              <input id="l-pass" className="pad-r" type={showPassword ? 'text' : 'password'} placeholder="Your password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
+              <input id="l-pass" className="pad-r" type={showPassword ? 'text' : 'password'} placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
               <button type="button" className="eye" onClick={() => setShowPassword(s => !s)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
-                <AuthIcon name={showPassword ? 'eyeOff' : 'eye'} />
+                <AuthIcon name={showPassword ? 'eyeOff' : 'eye'} size={18} />
               </button>
             </div>
           </div>
+          <div className="row-end"><Link href="/forgot-password" className="text-link">Forgot password?</Link></div>
           <button type="submit" className="submit" disabled={loading}>
-            {loading ? <><span className="spin" />Logging in…</> : <>Log in<AuthIcon name="arrow" /></>}
+            {loading ? <><span className="spin" />Logging in…</> : 'Log in'}
           </button>
         </div>
 
-        <div className="divider">New to Revogen?</div>
+        <div className="divider">Or join as</div>
         <div className="roles">
-          <Link href="/register/candidate" className="role">
-            <span className="ri"><AuthIcon name="cap" /></span>
-            <span><b>Candidate</b><span>Practise and take tests</span></span>
-          </Link>
-          <Link href="/register/recruiter" className="role">
-            <span className="ri"><AuthIcon name="briefcase" /></span>
-            <span><b>Recruiter</b><span>Screen and hire</span></span>
-          </Link>
+          <Link href="/register/candidate" className="alt"><AuthIcon name="cap" size={18} />Candidate</Link>
+          <Link href="/register/recruiter" className="alt"><AuthIcon name="briefcase" size={18} />Recruiter</Link>
         </div>
       </form>
     </AuthShell>

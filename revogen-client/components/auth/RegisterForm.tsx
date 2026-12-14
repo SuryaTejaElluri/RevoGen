@@ -73,17 +73,15 @@ export default function RegisterForm({ initialType = 'candidate' }: { initialTyp
       <AuthShell
         kicker={isRecruiter ? 'For hiring teams' : 'For candidates'}
         title={isRecruiter
-          ? <>Hire on what people<br /><em>can actually do.</em></>
-          : <>Show what you<br /><em>can actually do.</em></>}
+          ? <>Hire on what people<br />can actually do.</>
+          : <>Show what you<br />can actually do.</>}
         sub={isRecruiter
-          ? 'Screen resumes, run proctored MCQ and coding rounds, and shortlist on real evidence. All in one place.'
-          : 'Practise with real tests, check your resume against the role you want, and take assigned tests in one dashboard.'}
-        topRight={<>Have an account? <Link href="/login" className="link">Log in<AuthIcon name="arrow" size={13} /></Link></>}
+          ? 'Screen resumes, run proctored MCQ and coding rounds, and shortlist on real evidence.'
+          : 'Practise with real tests, check your resume against a role, and take assigned tests in one place.'}
       >
         <form className="form" onSubmit={register} noValidate>
-          <div className="form-ico"><AuthIcon name="sparkle" size={20} /></div>
-          <h2>Create your account</h2>
-          <p className="lead">{isRecruiter ? 'Set up a recruiter workspace in a minute.' : 'Free for candidates. Takes a minute.'}</p>
+          <h2>Create an account</h2>
+          <p className="lead">Already have an account? <Link href="/login">Log in</Link></p>
 
           <div className="seg" role="tablist" aria-label="Account type">
             <button type="button" role="tab" aria-selected={!isRecruiter} className={!isRecruiter ? 'on' : ''} onClick={() => setAccountType('candidate')}>
@@ -104,57 +102,52 @@ export default function RegisterForm({ initialType = 'candidate' }: { initialTyp
           <div className="fields">
             <div className="two">
               <div className="field">
-                <label htmlFor="r-name">Full name</label>
+                <label htmlFor="r-name" className="sr">Full name</label>
                 <div className="ctl">
-                  <AuthIcon name="user" />
-                  <input id="r-name" type="text" placeholder="Your name" value={name} onChange={e => setName(e.target.value)} autoComplete="name" />
+                  <input id="r-name" type="text" placeholder="Full name" value={name} onChange={e => setName(e.target.value)} autoComplete="name" />
                 </div>
               </div>
               <div className="field">
-                <label htmlFor="r-phone">Phone <i>optional</i></label>
+                <label htmlFor="r-phone" className="sr">Phone (optional)</label>
                 <div className="ctl">
-                  <AuthIcon name="phone" />
-                  <input id="r-phone" type="tel" placeholder="+91 98765 43210" value={phone} onChange={e => setPhone(e.target.value)} autoComplete="tel" />
+                  <input id="r-phone" type="tel" placeholder="Phone (optional)" value={phone} onChange={e => setPhone(e.target.value)} autoComplete="tel" />
                 </div>
               </div>
             </div>
 
-            <div className="field">
-              <label htmlFor="r-email">{isRecruiter ? 'Work email' : 'Email'}</label>
-              <div className="ctl">
-                <AuthIcon name="mail" />
-                <input id="r-email" type="email" placeholder={isRecruiter ? 'name@company.com' : 'name@example.com'} value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" />
-              </div>
-            </div>
-
-            {isRecruiter && (
+            <div className={isRecruiter ? 'two' : undefined}>
               <div className="field">
-                <label htmlFor="r-company">Company <i>optional</i></label>
+                <label htmlFor="r-email" className="sr">{isRecruiter ? 'Work email' : 'Email'}</label>
                 <div className="ctl">
-                  <AuthIcon name="building" />
-                  <input id="r-company" type="text" placeholder="Where you hire for" value={company} onChange={e => setCompany(e.target.value)} autoComplete="organization" />
+                  <input id="r-email" type="email" placeholder={isRecruiter ? 'Work email' : 'Email'} value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" />
                 </div>
               </div>
-            )}
+              {isRecruiter && (
+                <div className="field">
+                  <label htmlFor="r-company" className="sr">Company (optional)</label>
+                  <div className="ctl">
+                    <input id="r-company" type="text" placeholder="Company (optional)" value={company} onChange={e => setCompany(e.target.value)} autoComplete="organization" />
+                  </div>
+                </div>
+              )}
+            </div>
 
             <div className="two">
               <div className="field">
-                <label htmlFor="r-pass">Password</label>
+                <label htmlFor="r-pass" className="sr">Password</label>
                 <div className="ctl">
-                  <AuthIcon name="lock" />
-                  <input id="r-pass" className="pad-r" type={showPassword ? 'text' : 'password'} placeholder="Min. 8 characters" value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" />
+                  <input id="r-pass" className="pad-r" type={showPassword ? 'text' : 'password'} placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" />
                   <button type="button" className="eye" onClick={() => setShowPassword(s => !s)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
-                    <AuthIcon name={showPassword ? 'eyeOff' : 'eye'} />
+                    <AuthIcon name={showPassword ? 'eyeOff' : 'eye'} size={18} />
                   </button>
                 </div>
               </div>
               <div className="field">
-                <label htmlFor="r-confirm">Confirm</label>
+                <label htmlFor="r-confirm" className="sr">Confirm password</label>
                 <div className="ctl">
-                  <AuthIcon name="lock" />
-                  <input id="r-confirm" className="pad-r" type={showConfirm ? 'text' : 'password'} placeholder="Repeat password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} autoComplete="new-password" />
+                  <input id="r-confirm" className="pad-r" type={showConfirm ? 'text' : 'password'} placeholder="Confirm password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} autoComplete="new-password" />
                   <button type="button" className="eye" onClick={() => setShowConfirm(s => !s)} aria-label={showConfirm ? 'Hide password' : 'Show password'}>
-                    <AuthIcon name={showConfirm ? 'eyeOff' : 'eye'} />
+                    <AuthIcon name={showConfirm ? 'eyeOff' : 'eye'} size={18} />
                   </button>
                 </div>
               </div>
@@ -171,22 +164,20 @@ export default function RegisterForm({ initialType = 'candidate' }: { initialTyp
 
             <label className="check">
               <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} />
-              <span>I agree to the Terms of Service and Privacy Policy.</span>
+              <span>I agree to the Terms of Service and Privacy Policy</span>
             </label>
 
             <button type="submit" className="submit" disabled={loading}>
               {loading
                 ? <><span className="spin" />Creating account…</>
-                : <>{isRecruiter ? 'Create recruiter account' : 'Create candidate account'}<AuthIcon name="arrow" /></>}
+                : isRecruiter ? 'Create recruiter account' : 'Create account'}
             </button>
           </div>
-
-          <p className="fine">Already registered? <Link href="/login">Log in instead</Link></p>
         </form>
       </AuthShell>
 
       {showMailPopup && (
-        <div className="au au-modal" style={{ display: 'flex', minHeight: 0 }} onClick={goToLogin}>
+        <div className="au-modal" onClick={goToLogin}>
           <div className="box" role="dialog" aria-modal="true" aria-labelledby="mail-title" onClick={e => e.stopPropagation()}>
             <div className="mi"><AuthIcon name="inbox" size={22} /></div>
             <h3 id="mail-title">Check your inbox</h3>

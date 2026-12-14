@@ -138,7 +138,10 @@ export default function LandingPage() {
     <SiteShell>
       {/* Hero: live code arena */}
       <section className="hero ah">
-        <div className="hero-grid" aria-hidden />
+        <div className="hero-scene" aria-hidden>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/scenes/night.svg" alt="" />
+        </div>
         <div className="hero-glow" aria-hidden />
         <div className="wrap ah-grid">
           <div className="ah-copy">

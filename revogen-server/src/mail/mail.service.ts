@@ -8,6 +8,17 @@ export class MailService {
   private readonly logger = new Logger(MailService.name);
 
   private async send(to: string, email: Email) {
+    try {
+      return await this.post(to, email);
+    } catch (err: any) {
+      // Surface Brevo's own reason (e.g. "unrecognised IP address", invalid key, unverified sender).
+      const reason = err?.response?.data?.message || err?.message || 'unknown error';
+      this.logger.error(`Brevo rejected email to ${to} (HTTP ${err?.response?.status ?? '-'}): ${reason}`);
+      throw new Error(`Brevo: ${reason}`);
+    }
+  }
+
+  private async post(to: string, email: Email) {
     const res = await axios.post(
       'https://api.brevo.com/v3/smtp/email',
       {

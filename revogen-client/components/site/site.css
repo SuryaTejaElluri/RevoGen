@@ -317,7 +317,11 @@ html:has(.rg),body:has(.rg){background:#0B0D12}
 /* ── Landing hero: live code arena ───────────────────────────────────────── */
 .rg .hero.ah{text-align:left;padding:72px 0 96px}
 .rg .ah-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:56px;align-items:center}
-.rg .ah .hero-glow{top:120px;left:72%;width:900px;height:620px}
+.rg .ah .hero-glow{top:120px;left:72%;width:900px;height:620px;opacity:.7}
+.rg .hero-scene{position:absolute;inset:-72px 0 0;z-index:-3;pointer-events:none;overflow:hidden;
+  -webkit-mask-image:linear-gradient(to bottom,#000 0,#000 78%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0,#000 78%,transparent 100%)}
+.rg .hero-scene img{width:100%;height:100%;object-fit:cover;object-position:60% 100%;display:block}
+.rg .hero-scene::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,13,18,.72) 0%,rgba(11,13,18,.35) 42%,rgba(11,13,18,0) 70%)}
 .rg .ah h1{font-size:clamp(38px,4.6vw,62px);line-height:1.04;margin:22px 0 0;max-width:none}
 .rg .ah h1 .u{white-space:nowrap}
 .rg .ah h1 .u svg{bottom:-.1em}
@@ -407,3 +411,4 @@ html:has(.rg),body:has(.rg){background:#0B0D12}
   .rg .ar-bar .win,.rg .ar-lang{display:none}
   .rg .ar-report{bottom:12px}
 }
+@media (max-width:980px){.rg .hero-scene::after{background:linear-gradient(180deg,rgba(11,13,18,.25),rgba(11,13,18,.62))}}
