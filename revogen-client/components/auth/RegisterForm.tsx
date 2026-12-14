@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { API_BASE_URL } from '@/lib/api';
 import AuthShell, { AuthIcon } from './AuthShell';
+import GoogleSoon from './GoogleSoon';
 
 export type AccountType = 'candidate' | 'recruiter';
 
@@ -76,8 +77,8 @@ export default function RegisterForm({ initialType = 'candidate' }: { initialTyp
           ? <>Hire on what people<br />can actually do.</>
           : <>Show what you<br />can actually do.</>}
         sub={isRecruiter
-          ? 'Screen resumes, run proctored MCQ and coding rounds, and shortlist on real evidence.'
-          : 'Practise with real tests, check your resume against a role, and take assigned tests in one place.'}
+          ? 'Screen resumes against the role, run proctored MCQ and coding rounds, and shortlist on scores, code and integrity reports instead of keywords.'
+          : 'Practise with real MCQ and coding tests, check your resume against the role you want, and take every assigned test from one dashboard. Free for candidates.'}
       >
         <form className="form" onSubmit={register} noValidate>
           <h2>Create an account</h2>
@@ -173,6 +174,9 @@ export default function RegisterForm({ initialType = 'candidate' }: { initialTyp
                 : isRecruiter ? 'Create recruiter account' : 'Create account'}
             </button>
           </div>
+
+          <div className="divider">Or sign up with</div>
+          <GoogleSoon label="Sign up with Google" />
         </form>
       </AuthShell>
 

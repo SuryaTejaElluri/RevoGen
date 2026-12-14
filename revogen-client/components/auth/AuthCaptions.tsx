@@ -11,7 +11,7 @@ export interface AuthSlide {
 }
 
 // Rotating context over the photo: a small result card up top, the caption at the bottom.
-export default function AuthCaptions({ slides }: { slides: AuthSlide[] }) {
+export default function AuthCaptions({ slides, facts = [] }: { slides: AuthSlide[]; facts?: [string, string][] }) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
 
@@ -43,6 +43,11 @@ export default function AuthCaptions({ slides }: { slides: AuthSlide[] }) {
             </div>
           ))}
         </div>
+        {facts.length > 0 && (
+          <div className="cap-facts">
+            {facts.map(([v, l]) => <div key={l}><b>{v}</b><span>{l}</span></div>)}
+          </div>
+        )}
         {slides.length > 1 && (
           <div className="cap-dots" role="tablist" aria-label="Highlights">
             {slides.map((_, i) => (

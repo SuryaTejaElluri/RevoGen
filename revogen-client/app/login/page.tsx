@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { API_BASE_URL } from '@/lib/api';
 import { setSession } from '@/lib/auth';
 import AuthShell, { AuthIcon } from '@/components/auth/AuthShell';
+import GoogleSoon from '@/components/auth/GoogleSoon';
 
 function LoginContent() {
   const router = useRouter();
@@ -48,7 +49,7 @@ function LoginContent() {
     <AuthShell
       kicker="Welcome back"
       title={<>Pick up right<br />where you left off.</>}
-      sub="Your tests, results and resume checks are waiting for you."
+      sub="Your tests, scores and resume checks are saved. Log in to see new invites, finish a practice paper or review your candidates."
     >
       <form className="form" onSubmit={login} noValidate>
         <h2>Welcome back</h2>
@@ -89,7 +90,10 @@ function LoginContent() {
           </button>
         </div>
 
-        <div className="divider">Or join as</div>
+        <div className="divider">Or continue with</div>
+        <GoogleSoon />
+
+        <div className="divider">New to Revogen? Join as</div>
         <div className="roles">
           <Link href="/register/candidate" className="alt"><AuthIcon name="cap" size={18} />Candidate</Link>
           <Link href="/register/recruiter" className="alt"><AuthIcon name="briefcase" size={18} />Recruiter</Link>
